@@ -31,12 +31,20 @@ from neuropixels_chronic_spikesorting_Bizley.sessionSetManagement.SpecifySession
 
 def main():
     npsf = 30000 # neuropixels sampling frequency, doens't need to be exact here.
+    doAmplitudes = True
+
     doSessionRasters = True
-    bombcellUnitTypesToKeep = [1,2] # 0 is noise, 1 good, 2 MUA, 3 nonsoma
+    bombcellUnitTypesToKeep = [1] # 0 is noise, 1 good, 2 MUA, 3 nonsoma
+    if doAmplitudes:
+        if bombcellUnitTypesToKeep == [1]:
+            amplitudeKeepThresholdQuantile = 0.7
+        elif bombcellUnitTypesToKeep == [1,2]:
+            amplitudeKeepThresholdQuantile = 0.8
+            pass
     recordingZones = gatherSessionSetListForFerret(all_VE_config.ferret) ### still doing one ferret at a time. Though there is potential to iterate them... Don't really see a good reason to do so.
 
     #sessionSetParams = SpecifySessionSetParameters(all_VE_config.ferret,SessionSetName,all_VE_config.regionLabels)
-    toIterate = list(combination_product([all_VE_config.ferret],recordingZones,all_VE_config.regionLabels)) ### this function seems nondeterministic?
+    toIterate = list(combination_product([all_VE_config.ferret],recordingZones,all_VE_config.regionLabels))
     toIterate = sorted(toIterate,key=lambda tup: tup[2]) ### first sort by region
     toIterate = sorted(toIterate,key=lambda tup: tup[1]) ### then sort by session set.
     pass
@@ -47,39 +55,44 @@ def main():
         largestSpikeSampleTimeEachSession = np.zeros(len(Local_SessionsWithinMap))
         if doSessionRasters:
             sessionRasterPlots = dict()
+            if doAmplitudes:
+                crossShankAmplitudeRasterPlots = dict()
         for i, session in enumerate(Local_SessionsWithinMap):
             session_name = session.name
             sorter_output_folder =  all_VE_config.output_folder / sessionSet[0] / sessionSet[1] / sessionSet[2] / session_name
             spike_clusters = np.load(sorter_output_folder / 'spike_clusters.npy')
-            # amplitudes = np.load(sorter_output_folder / 'amplitudes.npy')
-            # full_amp = np.load(sorter_output_folder / 'full_amp.npy')
+            if doAmplitudes:
+                amplitudes = np.load(sorter_output_folder / 'amplitudes.npy')
+
             spike_positions = np.load(sorter_output_folder / 'spike_positions.npy')
             spike_times = np.load(sorter_output_folder / 'spike_times.npy')
             spike_shankLabel = splitLocationsIntoShanks(spike_positions)
 
-            if True:
-                #### temp section
-                # unit_type_string
+            unit_type,unit_type_string = get_unit_types_bombcell_from_file(sorter_output_folder)
 
-                # param, quality_metrics, _, = bc.load_bc_results(str(sorter_output_folder))
-                unit_type,unit_type_string = get_unit_types_bombcell_from_file(sorter_output_folder)
+            clustersToKeep = np.full(len(spike_clusters),False)
+            bombcellTypes = np.zeros(len(spike_clusters),dtype=int)
+            for currentClusterType in bombcellUnitTypesToKeep: # goes through each unit type to keep and sets clustersToKeep to true for every spike of that type.
+                clustersOfThisType = np.where(unit_type==currentClusterType)[0]
+                for currentCluster in clustersOfThisType:
+                    clustersToKeep = (currentCluster == spike_clusters) | clustersToKeep
+                    bombcellTypes[currentCluster == spike_clusters] = currentClusterType
 
-                clustersToKeep = np.full(len(spike_clusters),False)
-                bombcellTypes = np.zeros(len(spike_clusters),dtype=int)
-                for currentClusterType in bombcellUnitTypesToKeep: # goes through each unit type to keep and sets clustersToKeep to true for every spike of that type.
-                    clustersOfThisType = np.where(unit_type==currentClusterType)[0]
-                    for currentCluster in clustersOfThisType:
-                        clustersToKeep = (currentCluster == spike_clusters) | clustersToKeep
-                        bombcellTypes[currentCluster == spike_clusters] = currentClusterType
+            spike_clusters = spike_clusters[clustersToKeep]
+            bombcellTypes = bombcellTypes[clustersToKeep]
 
-                spike_clusters = spike_clusters[clustersToKeep]
-                bombcellTypes = bombcellTypes[clustersToKeep]
-                # amplitudes = amplitudes[clustersToKeep]
-                # full_amp = full_amp[clustersToKeep]
-                spike_positions = spike_positions[clustersToKeep,:]
-                spike_times = spike_times[clustersToKeep]
-                spike_shankLabel = spike_shankLabel[clustersToKeep]
-                #####
+            spike_positions = spike_positions[clustersToKeep,:]
+            spike_times = spike_times[clustersToKeep]
+            spike_shankLabel = spike_shankLabel[clustersToKeep]
+            #####
+            if doAmplitudes:
+                amplitudes = amplitudes[clustersToKeep]
+                medianAmplitudesPerCluster = np.zeros(amplitudes.shape) ### stores the median of the cluster for each spike. Not efficient, but convenient.
+                for currentCluster in np.unique(spike_clusters):
+                    medianAmplitudeThisCluster = np.median(amplitudes[spike_clusters == currentCluster])
+                    medianAmplitudesPerCluster[spike_clusters == currentCluster] = medianAmplitudeThisCluster
+                    pass
+                spikePassesClusterAmpThresholdThisSession = medianAmplitudesPerCluster > np.quantile(np.unique(medianAmplitudesPerCluster),amplitudeKeepThresholdQuantile)
 
 
             largestSpikeSampleTimeEachSession[i] = spike_times[-1] # just the biggest recrded sample number, so that we can concatenate easily. We will add the cumulative sum of this to each successive session.
@@ -89,14 +102,18 @@ def main():
                 fullSessionSetTimes = dict()
                 fullSessionSetClustersWithinSession = dict()
                 fullSessionSetBombcellTypes = dict()
-                # fullSessionSetAmplitudes = dict() # probably don't actually need that, especially as I probably would want to use percentiles even if I use them.
+                if doAmplitudes:
+                    fullSessionSetMedianAmplitudesPerCluster = dict()
+                    fullSessionSetPassesClusterAmplitudeThreshold = dict()
                 for ii,currentShank in enumerate(shanksInUse):
                     currentShankIndices = spike_shankLabel == currentShank
                     fullSessionSetSpikeLocations[currentShank] = spike_positions[currentShankIndices,:]
                     fullSessionSetTimes[currentShank] = spike_times[currentShankIndices] # So across sessions these labels will have no meaning, but they will help me track down which set of spikes belong to which cluster within phy.
                     fullSessionSetClustersWithinSession[currentShank] = spike_clusters[currentShankIndices]
                     fullSessionSetBombcellTypes[currentShank] = bombcellTypes[currentShankIndices]
-                    # fullSessionSetAmplitudes[currentShank] = amplitudes[currentShankIndices]
+                    if doAmplitudes:
+                        fullSessionSetMedianAmplitudesPerCluster[currentShank] = medianAmplitudesPerCluster[currentShankIndices]
+                        fullSessionSetPassesClusterAmplitudeThreshold[currentShank] = spikePassesClusterAmpThresholdThisSession[currentShankIndices]
                 setUpSessionLoop = False
             else:
                 for ii,currentShank in enumerate(shanksInUse):
@@ -106,10 +123,14 @@ def main():
                     fullSessionSetTimes[currentShank] = np.concatenate((fullSessionSetTimes[currentShank],adjustedTimes),axis=0)
                     fullSessionSetClustersWithinSession[currentShank] = np.concatenate((fullSessionSetClustersWithinSession[currentShank],spike_clusters[currentShankIndices]),axis=0)
                     fullSessionSetBombcellTypes[currentShank] = np.concatenate((fullSessionSetBombcellTypes[currentShank],bombcellTypes[currentShankIndices]),axis=0)
-                    # fullSessionSetAmplitudes[currentShank] = np.concatenate((fullSessionSetAmplitudes[currentShank],amplitudes[currentShankIndices]),axis=0)
+                    if doAmplitudes:
+                        fullSessionSetMedianAmplitudesPerCluster[currentShank] = np.concatenate((fullSessionSetMedianAmplitudesPerCluster[currentShank],medianAmplitudesPerCluster[currentShankIndices]),axis=0)
+                        fullSessionSetPassesClusterAmplitudeThreshold[currentShank] = np.concatenate((fullSessionSetPassesClusterAmplitudeThreshold[currentShank],spikePassesClusterAmpThresholdThisSession[currentShankIndices]),axis=0)
             pass
         pass
         if doSessionRasters:
+            colors = ['blue','green','red','yellow']
+            labels = ['Shank 0','Shank 1','Shank 2',' Shank 3']
             for ii,currentShank in enumerate(shanksInUse):
                 sessionRasterPlots[currentShank] = dict()
                 sessionRasterPlots[currentShank]['plot'],sessionRasterPlots[currentShank]['axis'] = plt.subplots()
@@ -117,8 +138,21 @@ def main():
                 sessionRasterPlots[currentShank]['axis'].invert_yaxis()
                 sessionRasterPlots[currentShank]['plot'].colorbar(sessionRasterPlots[currentShank]['scatter'], ax=sessionRasterPlots[currentShank]['axis'])
                 sessionRasterPlots[currentShank]['plot'].show()
-                pass
+                if doAmplitudes:
+                    currentUsedClusters = fullSessionSetPassesClusterAmplitudeThreshold[currentShank]
+                    if not ii:
 
+                        crossShankAmplitudeRasterPlots = dict()
+                        crossShankAmplitudeRasterPlots['plot'],crossShankAmplitudeRasterPlots['axis'] = plt.subplots()
+                    crossShankAmplitudeRasterPlots['scatter'] = crossShankAmplitudeRasterPlots['axis'].scatter(fullSessionSetTimes[currentShank][currentUsedClusters] / npsf, fullSessionSetSpikeLocations[currentShank][currentUsedClusters, 1], s=0.05,color=colors[ii],label=labels[ii])
+                    if not ii:
+                        crossShankAmplitudeRasterPlots['axis'].invert_yaxis()
+                        # crossShankAmplitudeRasterPlots['plot'].colorbar(crossShankAmplitudeRasterPlots['scatter'], ax=crossShankAmplitudeRasterPlots['axis'])
+                pass
+            if doAmplitudes:
+                crossShankAmplitudeRasterPlots['plot'].show()
+                # crossShankAmplitudeRasterPlots['axis'].legend()
+            pass
 
 
             # plt.figure()

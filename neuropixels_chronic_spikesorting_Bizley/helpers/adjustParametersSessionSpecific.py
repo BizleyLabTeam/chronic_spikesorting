@@ -75,13 +75,12 @@ def adjustParametersSessionSpecific(param,sessionSetParams):
         pass
     if all_VE_config.projectLabel == 'Jeffrey':
         param["computeTimeChunks"]= True # no clue why this was changed from default, either by us or bombcell. But it used to be true.
-        param['deltaTimeChunk'] = 120
-        param['maxNTroughs'] = 1
-        param['minSpatialDecaySlopeExp'] = 0.0037 ### changed from 0.005... New default is actually 0.01... It actually seems to have been 0.006 based on the graph...   # in a.u / um
-        param['maxWvBaselineFraction'] = 0.36
-        param['minAmplitude'] = 10
-        param['maxRPVviolations'] = 0.3
-        param['minNumSpikes'] = 300
+        param['deltaTimeChunk'] = 120 # default 360.
+        param['minSpatialDecaySlopeExp'] = 0.0037 ### changed from 0.005... New default is actually 0.01... However, I have very specific and strong examples demonstrating we need the slopes to be shallower for ferret ACx.
+        param['maxWvBaselineFraction'] = 0.32 # measures baseline fraction, set to exclude things out of the normal distribution in the summary plot. Default was changed from 0.25 to 0.3... I had had mine set to 0.36... I reduced mine because it allowed inclusion of one obvious bit of noise, but not all the way to 0.3 yet.
+        param['minAmplitude'] = 10 # unclear how this is used based on the summary plots. Also if I look at judgements relative to amplitude in phy, there is no relationship to this value.
+        param['maxRPVviolations'] = 0.3 # about percentage of refractory period violoations. Set to cut off a normal distribution.
+        param['minNumSpikes'] = 300 # should really be relative to length of recording. But if you have too few spikes, shouldn't count as good.
         pass
     pass
     return param
