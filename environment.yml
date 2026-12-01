@@ -1,9 +1,9 @@
-name: chronic_spikesorting
+name: chronic_spikesorting_noUnitMatch
 channels:
   - conda-forge
   - defaults
 dependencies:
-  - python=3.11
+  - python=3.12.8
   - pip
   - numpy
   - scipy
@@ -31,7 +31,9 @@ dependencies:
     - spikeinterface[full,widgets]
     - spikeinterface-gui
     - bombcell
+    # you need to install kilosort as a seperate command for some reason, or it won't work. pip install kilosort --upgrade
+#    - UnitMatchPy # UnitMatch wants numpy 1.26.4. Spikeinterface needs numpy > 2, at least nominally. If you attempt to install this you will break things!
 #    - tridesclous
     # - mtscomp # untested in the yml
-     # you need to install kilosort as a seperate command for some reason, or it won't work. pip install kilosort --upgrade
+
     # - phy==2.0b5

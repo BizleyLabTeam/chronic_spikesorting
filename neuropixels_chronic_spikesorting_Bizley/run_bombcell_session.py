@@ -49,7 +49,7 @@ def run_bombcell_session(session_config,kilosort_version=4,reloadExistingResults
             param, quality_metrics, _ = bc.load_bc_results(str(save_path)) ### the third argument isn't unit_type_string so this can't work...
             unit_type,unit_type_string = get_unit_types_bombcell_from_file(ks_dir=ks_dir)
             print(f"   📊 Loaded results - Total units: {len(unit_type)}")
-
+            _,_,template_waveforms,_,_,_,_ = bc.load_ephys_data(ks_dir)
         except Exception as e:
             raise ### comment this if you want errors to be skipped over
             print(f"   ⚠️  Error loading existing results: {e}")

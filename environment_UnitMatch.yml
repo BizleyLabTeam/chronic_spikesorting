@@ -1,0 +1,17 @@
+### unitmatch needs numpy 1.26.4 which causes problems with everything else... Create and swap to this environment to use unitmatch.
+name: chronic_spikesorting_UnitMatch
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12.8
+  - pip
+  - pip:
+    - bombcell
+    - UnitMatchPy
+    - probeinterface
+    - numpy
+    - pyarrow==21.0 # Important version requirement! Later versions are incompatable with the required numpy version and it apparently isn't tracked by pip.
+    - cython
+#    - fastparquet # alternative to pyarrow that doesn't work.
+    - pandas # doing after UnitMatch and via pip to try and handle versions better.
