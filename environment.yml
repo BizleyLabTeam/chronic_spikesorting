@@ -37,3 +37,4 @@ dependencies:
     # - mtscomp # untested in the yml
 
     # - phy==2.0b5
+    # don't forget to uninstall and reinstal torch using the instructions from the README!

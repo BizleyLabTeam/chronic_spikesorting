@@ -15,3 +15,4 @@ dependencies:
     - cython
 #    - fastparquet # alternative to pyarrow that doesn't work.
     - pandas # doing after UnitMatch and via pip to try and handle versions better.
+    # don't forget to uninstall and reinstal torch using the instructions from the README!

@@ -166,14 +166,17 @@ if projectLabel == 'Jeffrey': # manages the highest-level selection of sessions 
         sessionString = '[0-9][0-9]*'
 
 ###### folder names
+testingNewKilosorting = False
+if testingNewKilosorting:
+    print('TESTING NEW KILOSORTING')
 if projectLabel == 'Jeffrey':
-    if computerUsed == 'JeffreyLabDesktop': # contains folder and file arguments, including higher-level ones like ferret name. Likely to be specific to my project
+    if testingNewKilosorting:
+        # output_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Output_WiderSpikes')
+        output_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Output_WiderSpikes_And_Whitening')
+    else:
         output_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Output') ### this is the lower-level spot for spikesorted output, specified to ferret after the if statement.
-        # motionMapFolder = Path('C:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Inputs/SessionSetDriftmaps')
-        LFP_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/LFP_Output')
-    elif computerUsed == 'ExternalDriveD':
-        output_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Output')
-        LFP_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/LFP_Output')
+    # motionMapFolder = Path('C:/Jeffrey/Projects/SpeechAndNoise/Spikesorting_Inputs/SessionSetDriftmaps')
+    LFP_folder = Path('D:/Jeffrey/Projects/SpeechAndNoise/LFP_Output')
     # sessionSetSortedFolder = output_folder / ferret / sessionSetLabel ### not used anymore, unfortunately breaks FolderWithPickles
 
     if len(pairedSessionSetLabel) > 0:

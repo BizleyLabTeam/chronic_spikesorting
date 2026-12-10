@@ -1,5 +1,6 @@
 from pathlib import Path
 import pandas as pd
+import torch
 from itertools import product as combination_product
 
 import numpy as np
@@ -33,8 +34,12 @@ def main():
     doSpikeSorting = True
     copyAuxData = False
     overwriteAuxData = False
-    saveLFP = True ### saves an additional raw file which is focused on the LFP. Will be downsampled to 1000 Hz
-    overwriteLFP = True
+    saveLFP = False ### saves an additional raw file which is focused on the LFP. Will be downsampled to 1000 Hz
+    overwriteLFP = False
+
+    ### testingThings
+    testingThings = False
+    ### testingThings
 
     #get sessions within map
     if all_VE_config.runOneSessionSetOldStyle:
@@ -130,9 +135,15 @@ def main():
 
 
             ### preparing some things specifically for ks spikesorting
+            if not testingThings:
+                settings = {'n_chan_bin': len(recording.channel_ids)+1,'nearest_chans': 40} ### set settings dictionary, including required nchan_bin which should be correct as written.
+                clear_cache = False
+            else:
+                # settings = {'n_chan_bin': len(recording.channel_ids)+1,'nearest_chans': 40} ### set settings dictionary, including required nchan_bin which should be correct as written.
+                settings = {'n_chan_bin': len(recording.channel_ids)+1,'nearest_chans': 40,'whitening_range':64} ### set settings dictionary, including required nchan_bin which should be correct as written.
 
-            settings = {'n_chan_bin': len(recording.channel_ids)+1} ### set settings dictionary, including required nchan_bin which should be correct as written.
-
+                # ,'template_sizes' did not change the number of channels cnsidered forthe better.
+                clear_cache = True
             ### code up to chanMap.json being saved copied from spikeinterface.
             groups = recording.get_channel_groups()
             positions = np.array(recording.get_channel_locations())
@@ -197,7 +208,7 @@ def main():
                     ks.run_kilosort(settings, probe=None, probe_name=probe_name, filename=None,
                          data_dir=rawFolderName, file_object=None, results_dir=sorter_output_folder,
                          data_dtype=None, do_CAR=True, invert_sign=False, device=None,
-                         progress_bar=None, save_extra_vars=True, clear_cache=False,
+                         progress_bar=None, save_extra_vars=True, clear_cache=clear_cache,
                          save_preprocessed_copy=False, bad_channels=None, shank_idx=None,
                          verbose_console=True, verbose_log=True, torch_thread_lim=None)
                 except:
