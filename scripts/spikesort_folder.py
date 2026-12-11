@@ -134,7 +134,8 @@ def main():
 
             ### preparing some things specifically for ks spikesorting
 
-            settings = {'n_chan_bin': len(recording.channel_ids) + sorting_config["n_chan_bin_extra"]}
+            settings = {'n_chan_bin': len(recording.channel_ids) + 1}
+            settings.update(sorting_config["kilosort_settings"])
 
             ### code up to chanMap.json being saved copied from spikeinterface.
             groups = recording.get_channel_groups()

@@ -18,10 +18,10 @@ survey_override: false
 # Optional manual recording intervals to exclude, in seconds, keyed by session-folder prefix.
 # These retain the original repository's one-off exclusions for known handling artifacts.
 session_exclusions:
-  - session_prefix: "23052024_AM_Challah"
+  - session_prefix: 23052024_AM_Challah
     # The ferret was held in hand near the end; due to different probe recording lengths, exclude from 665 seconds onward.
     exclude_after_s: 665
-  - session_prefix: "05062024_PM_Challah"
+  - session_prefix: 05062024_PM_Challah
     # The ferret was held in hand for about 60 seconds mid-recording; this may also affect behavior.
     exclude_ranges_s: [[296.4, 358.2]]
 
@@ -34,9 +34,9 @@ session_sets:
   ExampleAnimal:
     SessionSet01:
       animal_label: Example
-      notes: "Replace with a description of this session set"
-      date_start: "2025-01-01"
-      date_end: "2025-01-02"
+      notes: Replace with a description of this session set
+      date_start: 2025-01-01
+      date_end: 2025-01-02
       regions:
         ExampleRegion:
           stream_id: imec0.ap

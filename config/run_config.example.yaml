@@ -69,8 +69,11 @@ sorting:
   overwrite_aux_data: false
   # Whether to save metadata. Turn off only when testing and avoiding overwriting an old file.
   save_multirecording_info: true
-  # Kilosort n_chan_bin is the recording channel count plus this offset.
-  n_chan_bin_extra: 1
+  kilosort_settings:
+    # Number of nearby channels used for spike detection (Kilosort default).
+    nearest_chans: 40
+    # Number of nearby channels used to estimate the whitening matrix (Kilosort default).
+    whitening_range: 64
   kilosort_kwargs:
     probe: null
     filename: null
