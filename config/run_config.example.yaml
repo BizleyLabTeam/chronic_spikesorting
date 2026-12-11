@@ -1,58 +1,74 @@
 # Copy this file to run_config.yaml and adjust processing settings as needed.
 # Tool locations are resolved relative to this file; these paths use the bundled tools.
 tools:
+  # Should be local to the VE, but absolute paths are nice.
   catgt_location: ../CatGT-win
-  catgt_batch_file: runit.bat
   overstrike_location: ../OverStrike-win
 
 sampling:
+  # All of Jeff's recordings were 30000 Hz; the original comment notes this still needed to be read from metadata.
   np_fs: 30000
+  # Behavior sample rate used for Nellie.
   behavior_fs: 24414.0625
 
 catgt:
+  # CatGT -save stream type (js); the original script used 2 for AP and LF.
   save_stream_type: 2
+  # Includes the 385th channel in the channel index range.
   n_channels_total: 385
   time_range: 0
-  probe_folder_flag: -prb_fld
-  ap_flag: -ap
-  lf_flag: -lf
+  # Global common reference used for AP; the original comment also mentions loccar_um as an alternative.
   common_reference: -gblcar
-  # CatGT expects the high-pass cutoff followed by the low-pass cutoff.
+  # Butterworth band-pass; the original script notes it is zero phase and primarily used for high-pass filtering.
   ap_filter: butter,12,300,6000
+  # Butterworth low-pass; zero high-pass cutoff avoids the issue noted for very low cutoffs with this filter.
   lf_filter: butter,12,0,400
+  # AP to LF downsample factor. The original comment suggests 20 for 1500 Hz; 30 produces 1000 Hz.
   lf_downsample_factor: 30
+  # Add OverStrike's linefill option when replacing saturated samples.
   overstrike_linefill: true
-  overstrike_executable: OverStrike
-  compressor_executable: mtscomp
   compression_dtype: int16
 
 saturation:
+  # Saturation cutoff handling, for beginning and end.
   begin_end_cutoff_s: [1, 1]
+  # Allow loading saturations from file versus always recalculating.
   load_from_file: true
+  # Detect and replace saturated periods.
   replace: true
+  # Zeros is significantly faster; noise makes more theoretical sense, but looked similar in practice.
   mode: zeros
+  # Extra time to exclude around each saturated period, in milliseconds.
   surrounding_ms: 2
+  # The original thresholds were set around 1900; actual maximum is supposed to be 1955.
   abs_min: -1900
   abs_max: 1900
+  # The original author noted this felt low, but plots suggested it worked.
   fraction_channels: 0.1
+  # n_jobs: 1 for testing, -1 to use all cores. The executor parallelizes saturation detection.
   chunk_size: 30000
   n_jobs: 1
   progress_bar: true
 
 sorting:
   do_spike_sorting: true
+  # Determines whether to redo spike sortings that are already done; overwrite when trying new things.
   overwrite_spikesorting: false
+  # Determines whether to recreate a raw that is already detected. Set true to remake it.
   overwrite_raw: false
   overwrite_lfp: true
+  # Determines whether to overwrite the channel map. In the original author's opinion this should always be on.
   overwrite_chan_map: true
+  # Determines whether to create compressed raw. Good to do to save space, but all processing requires unpacking it.
   create_compressed: false
+  # Saves an additional raw file focused on LFP, downsampled to 1000 Hz.
   save_lfp: false
   copy_aux_data: false
   overwrite_aux_data: false
+  # Whether to save metadata. Turn off only when testing and avoiding overwriting an old file.
   save_multirecording_info: true
-  sorter: kilosort4
+  # Kilosort n_chan_bin is the recording channel count plus this offset.
   n_chan_bin_extra: 1
-  kilosort_settings: {}
   kilosort_kwargs:
     probe: null
     filename: null
@@ -72,14 +88,20 @@ sorting:
     torch_thread_lim: null
 
 drift_correction:
+  # True runs drift correction; false loads and plots existing results.
   run: true
+  # The original author used NAS data, noting drift correction might work better on rawer data than local preprocessed data.
   use_local_data: false
   chunk_duration: 1s
   progress_bar: true
+  # SpikeInterface needs floating point data; the original comment says int data works terribly.
   float_dtype: true
+  # Peak detection settings; these were the explicit SpikeInterface arguments in the original code.
   peak_detection_method: locally_exclusive
   peak_sign: neg
+  # The original code allows -1 for all cores; it used 1 to avoid parallel-processing issues.
   n_jobs: 1
+  # Six seconds was the only bin size the original author found gave good results.
   bin_s: 6.0
   detect_threshold: 5.0
   exclude_sweep_ms: 0.1
@@ -87,8 +109,11 @@ drift_correction:
   localization_method: grid_convolution
   localization_mode: gaussian_2d
   localization_sigma_um: [5, 10, 15, 20, 25]
+  # The original code used this method and noted it worked on its test case.
   motion_method: iterative_template
+  # Non-rigid motion correction, as explicitly set in the original call.
   rigid: false
+  # These window parameters were set explicitly in the original estimate_motion call.
   win_step_um: 50.0
   win_scale_um: 100.0
   hist_margin_um: 0
@@ -99,30 +124,48 @@ drift_correction:
   sigma_um: 20.0
   p: 2
   save_preprocessing: true
+  # Recalculate and overwrite saved preprocessing results when enabled.
   overwrite_preprocessing: true
+  # When preprocessing is off, this controls whether newly loaded motion data is saved again; originally off for safety.
   resave_motion_if_loading: false
+  # Decides whether to calculate motion displacement; the original comment says this should always be on.
   calculate_session_displacement: true
+  # Turn this off if you do not want to view plots online.
   plot_online: false
+  # The original note says zeros are faster and noise is theoretically preferable, with similar practical results.
   saturation_mode: zeros
+  # Uses the manual bad-channel list; the original comment doubts this would ever be disabled.
   remove_bad_channels: true
 
 workflow:
+  # 'weekly_heuristic' or 'do_everything'; do_everything keeps processing together per probe map.
   frequency_of_concatenation: do_everything
+  # This setting was marked outdated in the original code.
   skip_kilosort_preprocessing: false
+  # When false, the original code ignores old-style selection and builds session sets from paths and ferret.
   legacy_session_set_mode: false
+  # Turn off to load drift maps without recalculating them.
   do_preprocessing: false
+  # Enables the original repeated testing warning when true.
   testing: false
 
 legacy_spikeinterface:
+  # The original pipeline only supported Kilosort 4 here.
   sorter: kilosort4
+  # Global SpikeInterface job count for postprocessing.
   n_jobs: 15
-  bad_channels: []
+  # Pad recordings to a whole number of motion bins; 6 seconds was the original preferred value.
   bin_s: 6.0
+  # The original author had not systematically evaluated replacement modes for within-session sorting.
   silence_mode: zeros
+  # Jules used 2 ms; the original author chose 0.3 ms to avoid missing inhibitory cells.
   censored_period_ms: 0.3
+  # Subsample spikes for downstream analysis.
   max_spikes_per_unit: 300
+  # Waveform window around each selected spike.
   waveforms_ms_before: 2
   waveforms_ms_after: 3.0
+  # The saturation window includes a small period of saturation; the spike window is a short example region.
   saturation_view_s: [191, 192]
   spike_view_s: [317.14, 317.15]
   trace_color_limits: [-2000, 2000]
@@ -131,18 +174,17 @@ legacy_spikeinterface:
   filter_max_hz: 6000
   sorter_run_kwargs:
     verbose: true
+    # Common average reference.
     do_CAR: true
+    # When true, skips bandpass filtering and whitening.
     skip_kilosort_preprocessing: false
+    # Skip motion correction when false.
     do_correction: true
+    # Save everything.
     save_extra_vars: true
     save_preprocessed_copy: false
+    # The original code enabled this because the saved data was whitened and useless afterward.
     delete_recording_dat: true
   chunk_duration: 1s
   create_sparse_analyzer: true
   compute_pc_features: false
-
-bombcell:
-  kilosort_version: 4
-  reload_existing_results: false
-  skip_if_already_done: true
-  plot_with_breakpoints: false

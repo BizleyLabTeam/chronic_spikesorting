@@ -121,8 +121,8 @@ def makeAndProcessRaw(NAS_session_path,session_name,stream_id,local_session_path
 
     catgt_arguments = [
         dir_string, run_string, g_string,
-        f'-t={catgt.get("time_range", 0)}', catgt.get("ap_flag", "-ap"), prb_string,
-        dest_string, catgt.get("probe_folder_flag", "-prb_fld"),
+        f'-t={catgt.get("time_range", 0)}', "-ap", prb_string,
+        dest_string, "-prb_fld",
         save_string, CMR_string, filter_string,
     ]
     if chnexcl_string:
@@ -134,7 +134,7 @@ def makeAndProcessRaw(NAS_session_path,session_name,stream_id,local_session_path
         shutil.rmtree(catgt_output_folder_path) ### if an error happens, this folder may already exist... I believe it makes things hang when you allow it...
 
 
-    _run_catgt_batch(catgt_location, tools.get("catgt_batch_file", "runit.bat"), catgt_arguments)
+    _run_catgt_batch(catgt_location, "runit.bat", catgt_arguments)
 
     pass
 
@@ -161,7 +161,7 @@ def makeAndProcessRaw(NAS_session_path,session_name,stream_id,local_session_path
 
     if createCompressed:
         _run_tool(
-            catgt.get("compressor_executable", "mtscomp"), catgt_location,
+            "mtscomp", catgt_location,
             [str(binFileFullpath), "-n", str(len(channelsToKeep_listStyle)), "-s", str(found_SR),
              "-d", str(catgt.get("compression_dtype", "int16"))],
         )
@@ -212,8 +212,8 @@ def getLFP(NAS_session_path,session_name,stream_id,LFP_session_folder,badChannel
 
     catgt_arguments = [
         dir_string, run_string, g_string,
-        f'-t={catgt.get("time_range", 0)}', catgt.get("lf_flag", "-lf"), prb_string,
-        dest_string, catgt.get("probe_folder_flag", "-prb_fld"),
+        f'-t={catgt.get("time_range", 0)}', "-lf", prb_string,
+        dest_string, "-prb_fld",
         save_string, CMR_string, filter_string, ap2lf_dwnsmp_string,
     ]
     if chnexcl_string:
@@ -228,7 +228,7 @@ def getLFP(NAS_session_path,session_name,stream_id,LFP_session_folder,badChannel
         shutil.rmtree(LFP_session_folder)
         LFP_session_folder.mkdir(parents=True, exist_ok=True)
 
-    _run_catgt_batch(catgt_location, tools.get("catgt_batch_file", "runit.bat"), catgt_arguments)
+    _run_catgt_batch(catgt_location, "runit.bat", catgt_arguments)
 
     pass
 
@@ -252,7 +252,7 @@ def getLFP(NAS_session_path,session_name,stream_id,LFP_session_folder,badChannel
         for i, currentWindow in enumerate(windowsToSilenceArray):
             sample_range = f"{int(np.floor(currentWindow[0] / downsampleFactor))},{int(np.ceil(currentWindow[1] / downsampleFactor))}"
             _run_tool(
-                catgt.get("overstrike_executable", "OverStrike"), tools["overstrike_location"],
+                "OverStrike", tools["overstrike_location"],
                 [f"-file={rawFileName}", f"-samp={sample_range}", *linefill_args],
             )
             pass
@@ -507,7 +507,7 @@ def applyOverStrike(rawFileName,OverStrike_location,windowsToSilenceArray):
     for i, currentWindow in enumerate(windowsToSilenceArray):
         sample_range = f"{int(currentWindow[0])},{int(currentWindow[1])}"
         _run_tool(
-            catgt.get("overstrike_executable", "OverStrike"), OverStrike_location,
+            "OverStrike", OverStrike_location,
             [f"-file={rawFileName}", f"-samp={sample_range}", *linefill_args],
         )
         pass

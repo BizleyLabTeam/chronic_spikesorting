@@ -37,17 +37,16 @@ def main():
     _, run_config = get_configs()
     sorting_config = run_config.get("sorting", {})
 
-    ## these are a bunch of parameters you should set before running spikesorting which are hopefully named in a self-explanatory way.
-    saveMultirecInfoFile = sorting_config.get("save_multirecording_info", True)
-    overwriteRaw = sorting_config.get("overwrite_raw", False)
-    overwriteChanMap = sorting_config.get("overwrite_chan_map", True)
-    overwriteSpikesorting = sorting_config.get("overwrite_spikesorting", False)
-    createCompressed = sorting_config.get("create_compressed", False)
-    doSpikeSorting = sorting_config.get("do_spike_sorting", True)
-    copyAuxData = sorting_config.get("copy_aux_data", False)
-    overwriteAuxData = sorting_config.get("overwrite_aux_data", False)
-    saveLFP = sorting_config.get("save_lfp", False)
-    overwriteLFP = sorting_config.get("overwrite_lfp", True)
+    saveMultirecInfoFile = sorting_config["save_multirecording_info"]
+    overwriteRaw = sorting_config["overwrite_raw"]
+    overwriteChanMap = sorting_config["overwrite_chan_map"]
+    overwriteSpikesorting = sorting_config["overwrite_spikesorting"]
+    createCompressed = sorting_config["create_compressed"]
+    doSpikeSorting = sorting_config["do_spike_sorting"]
+    copyAuxData = sorting_config["copy_aux_data"]
+    overwriteAuxData = sorting_config["overwrite_aux_data"]
+    saveLFP = sorting_config["save_lfp"]
+    overwriteLFP = sorting_config["overwrite_lfp"]
 
     toIterate = list(iter_selected_session_sets())
     toIterate = sorted(toIterate, key=lambda tup: tup[2])
@@ -135,8 +134,7 @@ def main():
 
             ### preparing some things specifically for ks spikesorting
 
-            settings = {'n_chan_bin': len(recording.channel_ids) + sorting_config.get("n_chan_bin_extra", 1)}
-            settings.update(sorting_config.get("kilosort_settings", {}))
+            settings = {'n_chan_bin': len(recording.channel_ids) + sorting_config["n_chan_bin_extra"]}
 
             ### code up to chanMap.json being saved copied from spikeinterface.
             groups = recording.get_channel_groups()
