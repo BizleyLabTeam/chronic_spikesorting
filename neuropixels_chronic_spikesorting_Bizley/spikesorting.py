@@ -12,6 +12,17 @@ import shutil
 import subprocess
 
 
+def _silence_recording_periods(recording, windows, mode):
+    saturation_config = get_configs()[1]["saturation"]
+    if saturation_config["use_bug_fixed_silence_periods"]:
+        from neuropixels_chronic_spikesorting_Bizley.externalBugFixes.spike_interface.v_103_0.silence_periods import (
+            silence_periods,
+        )
+    else:
+        silence_periods = si.silence_periods
+    return silence_periods(recording, windows, mode=mode)
+
+
 def _run_catgt_batch(catgt_location, batch_file, arguments):
     """Run a CatGT batch file with arguments safely quoted for Windows paths."""
     catgt_dir = Path(catgt_location).expanduser().resolve()
@@ -82,7 +93,11 @@ def spikeglx_visualize(recording):
     plt.show()
     recording = si.bandpass_filter(recording, freq_min=legacy.get("filter_min_hz", 300), freq_max=legacy.get("filter_max_hz", 6000))
 
-    recording = si.common_reference(recording, reference='global', operator='median')
+    recording = si.common_reference(
+        recording,
+        reference=legacy["common_reference"],
+        operator=legacy["common_reference_operator"],
+    )
 
     w_ts2 = sw.plot_timeseries(recording, time_range=spikeViewRegion, clim=legacy.get("filtered_color_limits", [-20, 20]))
     plt.show()
@@ -296,15 +311,19 @@ def preprocessing_for_drift_correction(recording,doRemoveBadChannels=None,local_
             # if global_configs.useBugFixedSilencePeriods:
             #     recording = silence_periods_file.silence_periods(recording, windowsToSilenceArray, mode=silenceOrNoiseReplace)
             # else:
-            recording = si.silence_periods(recording, windowsToSilenceArray, mode=silenceOrNoiseReplace) # Doing this before whitening might cause issues... I need to understand how whitening works better.
+            recording = _silence_recording_periods(
+                recording, windowsToSilenceArray, mode=silenceOrNoiseReplace
+            ) # Doing this before whitening might cause issues... I need to understand how whitening works better.
 
     return recording
 
 
-def spikeglx_preprocessing(recording,local_probeFolder=None,doSaturationReplace=None,silenceOrNoiseReplace=None,floatDataTypeForDriftCorrection=False):
+def spikeglx_preprocessing(recording,local_probeFolder=None,doSaturationReplace=None,silenceOrNoiseReplace=None,floatDataTypeForDriftCorrection=None):
     _, run_config = get_configs()
     drift_config = run_config["drift_correction"]
     saturation_config = run_config["saturation"]
+    if floatDataTypeForDriftCorrection is None:
+        floatDataTypeForDriftCorrection = drift_config["float_dtype"]
     if doSaturationReplace is None:
         doSaturationReplace = saturation_config.get("replace", False)
     if silenceOrNoiseReplace is None:
@@ -328,7 +347,32 @@ def spikeglx_preprocessing(recording,local_probeFolder=None,doSaturationReplace=
     return recording
 
 
-def spikeglx_preprocessing_historical(recording,doRemoveBadChannels =1,skipStuffThatKSGUIDoes = 0,local_probeFolder=None,badChannelList=[],bin_s_sessionCat=6.0,skipStuffThatMightBeInPresavedRaw=False,doSaturationReplace=False,silenceOrNoiseReplace='noise',floatDataTypeForDriftCorrection=False):
+def spikeglx_preprocessing_historical(recording,doRemoveBadChannels=None,skipStuffThatKSGUIDoes=None,local_probeFolder=None,badChannelList=None,bin_s_sessionCat=None,skipStuffThatMightBeInPresavedRaw=None,doSaturationReplace=None,silenceOrNoiseReplace=None,floatDataTypeForDriftCorrection=None):
+    data_config, run_config = get_configs()
+    drift_config = run_config["drift_correction"]
+    saturation_config = run_config["saturation"]
+    workflow_config = run_config["workflow"]
+    legacy_config = run_config["legacy_spikeinterface"]
+    if doRemoveBadChannels is None:
+        doRemoveBadChannels = drift_config["remove_bad_channels"]
+    if skipStuffThatKSGUIDoes is None:
+        skipStuffThatKSGUIDoes = workflow_config["skip_kilosort_preprocessing"]
+    if badChannelList is None:
+        selected_animal = next(iter(data_config["session_sets_to_run"]))
+        selected_set = data_config["session_sets_to_run"][selected_animal][0]
+        selected_regions = data_config["session_sets"][selected_animal][selected_set]["regions"]
+        badChannelList = next(iter(selected_regions.values())).get("bad_channels", [])
+    if bin_s_sessionCat is None:
+        bin_s_sessionCat = drift_config["bin_s"]
+    if skipStuffThatMightBeInPresavedRaw is None:
+        skipStuffThatMightBeInPresavedRaw = legacy_config["skip_presaved_raw_preprocessing"]
+    if doSaturationReplace is None:
+        doSaturationReplace = saturation_config["replace"]
+    if silenceOrNoiseReplace is None:
+        silenceOrNoiseReplace = legacy_config["silence_mode"]
+    if floatDataTypeForDriftCorrection is None:
+        floatDataTypeForDriftCorrection = drift_config["float_dtype"]
+
     if not skipStuffThatMightBeInPresavedRaw:
         recording = si.phase_shift(recording) #mandatory for NP recordings because the channels are not sampled at the same time.
 
@@ -345,13 +389,21 @@ def spikeglx_preprocessing_historical(recording,doRemoveBadChannels =1,skipStuff
     ### at roughly this spot, I should save raw data locally. Need to consider whether I also want any other preprocessing, but I don't think so.
 
     if not skipStuffThatKSGUIDoes: # I actually might move this to after the concatenation?
-        recording = si.bandpass_filter(recording, freq_min=300, freq_max=6000) # filter each
+        recording = si.bandpass_filter(
+            recording,
+            freq_min=legacy_config["filter_min_hz"],
+            freq_max=legacy_config["filter_max_hz"],
+        ) # filter each
         if False: # here I do peak detection and localization early because it is quicker with one session... I do this to test a processing method.
             ### make a subselection of the recording so you can do this faster
             low_bound_temp = int(round(960*recording.sampling_frequency))
             high_bound_temp = int(round(975*recording.sampling_frequency))
             recording_preCMR = recording.frame_slice(low_bound_temp,high_bound_temp)
-            recording_CMR = si.common_reference(recording_preCMR, reference='global', operator='median')
+            recording_CMR = si.common_reference(
+                recording_preCMR,
+                reference=legacy_config["common_reference"],
+                operator=legacy_config["common_reference_operator"],
+            )
             si.highpass_spatial_filter(recording)
             #recording_localRef = si.common_reference(recording_preCMR, reference='local', operator='median',local_radius=(60,200)) ### I don't know if local radius is in units of channels or microns.
             recording_localRef = si.highpass_spatial_filter(recording_preCMR)
@@ -400,13 +452,19 @@ def spikeglx_preprocessing_historical(recording,doRemoveBadChannels =1,skipStuff
                 plt.gca().invert_yaxis()
                 plt.show()
                 breakPointSpot = "here"
-        recording = si.common_reference(recording, reference='global',operator='median')  # common reference, I think it's much better to do this after removing bad channels. IBL does a spatial highpass with very low cutoff, butI will keep median for now.
+        recording = si.common_reference(
+            recording,
+            reference=legacy_config["common_reference"],
+            operator=legacy_config["common_reference_operator"],
+        )  # Common reference after bad-channel removal; the original author preferred median over spatial high-pass.
     if floatDataTypeForDriftCorrection:
         if not (recording.dtype == 'float32'):
             recording = recording.astype(dtype="float32")
     if doSaturationReplace:
         if windowsToSilenceArray.any():  # code breaks when no saturation
-            recording = si.silence_periods(recording, windowsToSilenceArray, mode=silenceOrNoiseReplace)
+            recording = _silence_recording_periods(
+                recording, windowsToSilenceArray, mode=silenceOrNoiseReplace
+            )
             # recording = recording.astype('int16') ### reportedly converting back in this way is dangerous, and I should look into it. I need to do it for harddrive space, but otherwise I shouldn't bother.
         # spikeglx_visualize(recording)
     return recording
@@ -499,6 +557,33 @@ def nullify_saturations(recording,surrondingToAlsoNullify=None,local_probeFolder
         secondsToCutEnd = beginningAndEndToCutOff[1]
         windowsToSilenceArray = np.concatenate(([[0,int(recording.sampling_frequency*secondsToCutBeginning)]],windowsToSilenceArray))
         windowsToSilenceArray = np.concatenate((windowsToSilenceArray,  [[(recording.get_num_frames()-int(recording.sampling_frequency*secondsToCutEnd)),recording.get_num_frames()]]))
+
+    # Preserve the original session-specific exclusions as data config entries.
+    sample_rate = recording.sampling_frequency
+    total_samples = recording.get_num_frames()
+    session_folder_name = local_probeFolder.name
+    for exclusion in data_config.get("session_exclusions", []):
+        if not session_folder_name.startswith(exclusion["session_prefix"]):
+            continue
+        if "exclude_after_s" in exclusion:
+            cutoff_sample = int(sample_rate * exclusion["exclude_after_s"])
+            if any(beginningAndEndToCutOff):
+                windowsToSilenceArray = windowsToSilenceArray[:-1]
+            else:
+                windowsToSilenceArray = windowsToSilenceArray[
+                    windowsToSilenceArray[:, 0] <= cutoff_sample
+                ]
+            windowsToSilenceArray = np.concatenate(
+                (windowsToSilenceArray, [[cutoff_sample, total_samples]])
+            )
+        extra_ranges = [
+            [int(sample_rate * start_s), int(sample_rate * end_s)]
+            for start_s, end_s in exclusion.get("exclude_ranges_s", [])
+        ]
+        if extra_ranges:
+            windowsToSilenceArray = np.concatenate(
+                (windowsToSilenceArray, np.asarray(extra_ranges, dtype=int))
+            )
     return windowsToSilenceArray
 def applyOverStrike(rawFileName,OverStrike_location,windowsToSilenceArray):
     run_config = get_configs()[1]
@@ -650,7 +735,11 @@ def spikesorting_postprocessing(sorting, output_folder):
     outDir = output_folder / sorting.name
     censored_period_ms = legacy.get("censored_period_ms", 0.3)
     si.set_global_job_kwargs(n_jobs=legacy.get("n_jobs", 15))
-    jobs_kwargs = dict(chunk_duration=legacy.get("chunk_duration", "1s"), n_jobs=legacy.get("n_jobs", 15), progress_bar=True)
+    jobs_kwargs = dict(
+        chunk_duration=legacy["chunk_duration"],
+        n_jobs=legacy["n_jobs"],
+        progress_bar=legacy["progress_bar"],
+    )
     sorting = si.remove_duplicated_spikes(sorting, censored_period_ms=censored_period_ms)
     sorting = si.remove_excess_spikes(sorting, rec)
 
@@ -660,16 +749,22 @@ def spikesorting_postprocessing(sorting, output_folder):
         #     sorting=sorting,
         #     with_recording=True,
         # )
-        we = si.load_sorting_analyzer(outDir / 'sortings_folder', load_extensions=True, format="auto", backend_options=None)
+        we = si.load_sorting_analyzer(
+            outDir / 'sortings_folder',
+            **legacy["analyzer_load_kwargs"],
+        )
     else:
         # we = si.create_sorting_analyzer() # need to figure this out later.
         # check https://spikeinterface.readthedocs.io/en/latest/tutorials/waveform_extractor_to_sorting_analyzer.html
         # The reason for the update was to not have to extract waveforms for things that didn't need them.
         #
-        we = si.create_sorting_analyzer(recording=rec, sorting=sorting, folder=outDir / 'sortings_folder',
-                                        format="binary_folder",
-                                        sparse=legacy.get("create_sparse_analyzer", True)
-                                        )
+        we = si.create_sorting_analyzer(
+            recording=rec,
+            sorting=sorting,
+            folder=outDir / 'sortings_folder',
+            format=legacy["analyzer_format"],
+            sparse=legacy["create_sparse_analyzer"],
+        )
 
         ### I've basically translated the compatibility code below.
 
@@ -695,19 +790,14 @@ def spikesorting_postprocessing(sorting, output_folder):
     we.compute("template_similarity")
     print('Marker 8')
     if not (outDir / 'report').exists():
-        si.export_to_phy(we, outDir / 'phy_folder',
-                         verbose=True,
-                         compute_pc_features=legacy.get("compute_pc_features", False),
-                         copy_binary=False,
-                         remove_if_exists=True,
-                         **jobs_kwargs,
-                         )
+        phy_export_kwargs = dict(legacy["phy_export_kwargs"])
+        phy_export_kwargs["compute_pc_features"] = legacy["compute_pc_features"]
+        phy_export_kwargs.update(jobs_kwargs)
+        si.export_to_phy(we, outDir / 'phy_folder', **phy_export_kwargs)
 
-        si.export_report(we, outDir / 'report',
-                         format='png',
-                         force_computation=True,
-                         **jobs_kwargs,
-                         )
+        report_export_kwargs = dict(legacy["report_export_kwargs"])
+        report_export_kwargs.update(jobs_kwargs)
+        si.export_report(we, outDir / 'report', **report_export_kwargs)
         # metrics = si.compute_quality_metrics( #### this seems defunct. Seems like I want something related to "ComputeQualityMetrics" here.
         #     we,
         #     n_jobs=jobs_kwargs['n_jobs'],

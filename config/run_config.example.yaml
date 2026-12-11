@@ -36,6 +36,8 @@ saturation:
   load_from_file: true
   # Detect and replace saturated periods.
   replace: true
+  # Use the repository's fixed SpikeInterface silence-period implementation; originally disabled.
+  use_bug_fixed_silence_periods: false
   # Zeros is significantly faster; noise makes more theoretical sense, but looked similar in practice.
   mode: zeros
   # Extra time to exclude around each saturated period, in milliseconds.
@@ -172,6 +174,11 @@ legacy_spikeinterface:
   filtered_color_limits: [-20, 20]
   filter_min_hz: 300
   filter_max_hz: 6000
+  # Global median common reference used by visualization and historical preprocessing code.
+  common_reference: global
+  common_reference_operator: median
+  # In the historical preprocessing function, skip phase shift and bad-channel removal for preprocessed input.
+  skip_presaved_raw_preprocessing: false
   sorter_run_kwargs:
     verbose: true
     # Common average reference.
@@ -186,5 +193,18 @@ legacy_spikeinterface:
     # The original code enabled this because the saved data was whitened and useless afterward.
     delete_recording_dat: true
   chunk_duration: 1s
+  progress_bar: true
   create_sparse_analyzer: true
   compute_pc_features: false
+  analyzer_format: binary_folder
+  analyzer_load_kwargs:
+    load_extensions: true
+    format: auto
+    backend_options: null
+  phy_export_kwargs:
+    verbose: true
+    copy_binary: false
+    remove_if_exists: true
+  report_export_kwargs:
+    format: png
+    force_computation: true
