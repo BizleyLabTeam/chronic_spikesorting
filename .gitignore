@@ -10,6 +10,12 @@ __pycache__/
 *.py[cod]
 /config/data_config.yaml
 /config/run_config.yaml
+*.yaml
+*.yml
+!config/data_config.example.yaml
+!config/run_config.example.yaml
+!environment.yml
+!environmentThatWorks.yml
 
 src
 config/personal
